@@ -101,7 +101,7 @@ await session.prompt("请评估 examples/brain-in-a-vat.md");
 philosophy harness/
 ├── agents/                           # Agent prompt 定义
 │   ├── argument-extractor.md         # 论证提取 prompt
-│   ├── philosophy viewer.md          # 哲学评审 prompt（原始版本）
+│   ├── philosophy-viewer.md          # 哲学评审 prompt（原始版本）
 │   └── philosophy-reporter.md        # 报告生成 prompt
 ├── examples/                         # 示例哲学文本
 │   └── brain-in-a-vat.md            # 缸中之脑论证
