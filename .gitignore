@@ -1,0 +1,13 @@
+# OS files
+Thumbs.db
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Pi internal (chain output is temporary)
+.pi/chain-output/
+
+# Node
+node_modules/
