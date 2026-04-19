@@ -8,6 +8,7 @@ Thumbs.db
 
 # Pi internal (chain output is temporary)
 .pi/chain-output/
-
+argument/
+reports/
 # Node
 node_modules/

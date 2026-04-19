@@ -15,9 +15,12 @@ export default function (pi: ExtensionAPI) {
     const chainOutputDir = resolve(ctx.cwd, ".pi", "chain-output");
     let dirs: string[];
     try {
-      dirs = (await readdir(chainOutputDir)).filter(
-        (d) => !(await stat(join(chainOutputDir, d))).isFile()
-      );
+      const entries = await readdir(chainOutputDir);
+      dirs = [];
+      for (const d of entries) {
+        const s = await stat(join(chainOutputDir, d));
+        if (!s.isFile()) dirs.push(d);
+      }
     } catch {
       return; // .pi/chain-output 不存在，跳过
     }
@@ -62,8 +65,7 @@ export default function (pi: ExtensionAPI) {
   pi.registerCommand("evaluate", {
     description: "评估哲学文本：提取论证 → 评审 → 生成报告",
     getArgumentCompletions(prefix: string) {
-      // 简单的路径补全提示
-      return [{ value: "<file-path>", label: "提供哲学文本文件路径" }];
+      return [];
     },
     handler: async (args, ctx) => {
       const text = args?.trim();
@@ -72,25 +74,11 @@ export default function (pi: ExtensionAPI) {
         return;
       }
 
-      // 尝试作为文件路径读取
-      let content: string;
-      const candidatePath = resolve(ctx.cwd, text);
-      try {
-        content = await readFile(candidatePath, "utf-8");
-        ctx.ui.notify(`已加载文件: ${text}`, "info");
-      } catch {
-        // 不是文件路径，当作直接输入的论证文本
-        content = text;
-        ctx.ui.notify("使用直接输入的文本进行评估", "info");
-      }
-
-      // 记录源文本，以便 agent_end 时导出
-      pendingSourceText = content;
-      pendingSourceName = text.includes(".") ? `原文_${basename(text)}` : "原文_source.md";
-
-      // 发送给 agent 进行评估
+      // 将意图分析和执行完全交给 pi agent 线程：
+      // agent 会自行判断 text 是文件路径还是直接文本，
+      // 然后调用 subagent chain 使用 philosophy-pipeline 执行三阶段评估
       pi.sendUserMessage(
-        `请对以下哲学文本进行完整的评估 pipeline（论证提取 → 哲学评审 → 综合报告）。\n\n---\n\n${content}`
+        `请对以下内容执行哲学评估 pipeline（使用 subagent chain 模式，chain 名称为 philosophy-pipeline）：${text}`
       );
     },
   });
@@ -106,7 +94,7 @@ export default function (pi: ExtensionAPI) {
     promptSnippet: "Evaluate a philosophical text through argument extraction, review, and report",
     promptGuidelines: [
       "Use philosophy_evaluate when the user asks to evaluate, analyze, or critique a philosophical argument or text.",
-      "The tool reads a file or accepts raw text and runs a three-stage pipeline.",
+      "The tool reads a file or accepts raw text, then the agent should use the subagent tool with philosophy-pipeline chain to run the three-stage pipeline.",
     ],
     parameters: Type.Object({
       source: Type.String({
@@ -162,25 +150,21 @@ export default function (pi: ExtensionAPI) {
         content: [
           {
             type: "text",
-            text: `✅ 已接收文本（${text.length} 字符），正在启动三阶段评估 pipeline...\n\n📋 第一阶段：论证提取\n🔍 第二阶段：哲学评审\n📝 第三阶段：报告生成`,
+            text: `已加载文本（${text.length} 字符）。请使用 subagent 工具的 chain 模式，chain 名称为 philosophy-pipeline，将文本内容作为 task 传入。`,
           },
         ],
       });
 
-      // 返回文本让 agent 自行执行三阶段 pipeline
+      // 返回文本，让 agent 调用 subagent chain 执行三阶段 pipeline
       return {
         content: [
           {
             type: "text",
-            text: `文本已加载（${text.length} 字符）。请按以下三阶段依次处理：\n\n` +
-              `## 第一阶段：论证提取\n请阅读以下文本，识别并结构化其中的所有论证。\n\n---\n${text}\n---\n\n` +
-              `## 第二阶段：哲学评审\n基于第一阶段的提取结果，按照 philosophy viewer 的评估框架进行多维度评审。\n\n` +
-              `## 第三阶段：报告生成\n整合前两个阶段的结果，生成最终的哲学论证评估报告。`,
+            text: `文本已加载（${text.length} 字符）：\n\n---\n${text}\n---\n\n请使用 subagent 工具的 chain 模式，chain 名称为 philosophy-pipeline，将以上哲学文本作为 task 传入以执行三阶段评估 pipeline（论证提取 → 哲学评审 → 综合报告）。`,
           },
         ],
         details: {
           textLength: text.length,
-          stages: ["extraction", "evaluation", "report"],
         },
       };
     },
