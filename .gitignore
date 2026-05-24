@@ -4,7 +4,7 @@ Thumbs.db
 
 # IDE
 .vscode/
-.idea/
+.claude
 
 # Pi internal (chain output is temporary)
 .pi/chain-output/
